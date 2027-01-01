@@ -80,10 +80,18 @@ class SelectionTests(unittest.TestCase):
         kept = {item.id for item in select_photos(photos, 8, 10)}
         self.assertEqual(kept, {"new", "other direction", "elsewhere"})
 
+    def test_limit_is_spread_over_street_sections(self):
+        drive = [photo(f"drive {n}", lat=50.11 + n * 0.00012) for n in range(5)]
+        older = photo("side street", lat=50.113, captured_at=NOW - timedelta(days=900))
+        kept = {item.id for item in select_photos([*drive, older], 8, 4)}
+        self.assertIn("side street", kept)
+        self.assertEqual(len(kept), 4)
+
     def test_scan_order_prefers_large_and_chosen_places(self):
         city, village = Place("City", 50, 8, 100_000), Place("Village", 51, 9, 0)
         self.assertEqual(next(scan_order([village, city], [])), Cell.at(50, 8))
         self.assertEqual(next(scan_order([village, city], ["Village"])), Cell.at(51, 9))
+        self.assertEqual(next(scan_order([city], ["City"], [[52, 10]])), Cell.at(52, 10))
         cells = list(scan_order([city, city], []))
         self.assertEqual(len(cells), len(set(cells)))
 

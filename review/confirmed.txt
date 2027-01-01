@@ -1,1 +1,4 @@
 # One machine ID per line. Confirmed machines count as verified even with a single photo.
+50.09889_8.76099
+50.10039_8.76485
+50.10250_8.78460

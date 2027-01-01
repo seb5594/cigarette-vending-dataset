@@ -116,10 +116,16 @@ def open_cells(config: Config, data: Path, country: str, shard: int) -> Iterator
     """Yield this shard's cells that were never scanned or are due again."""
     progress = read_progress(data / "progress" / f"{country}.csv")
     due = date.today() - timedelta(days=config.rescan_after_days)
-    for cell in scan_order(load_places(country), config.first_places):
+    for cell in _cells(config, country):
         mine = zlib.crc32(cell.key.encode()) % config.shards == shard
         if mine and progress.get(cell.key, date.min) <= due:
             yield cell
+
+
+def _cells(config: Config, country: str) -> Iterator[Cell]:
+    # Points carry no country, so they are only valid for the first one.
+    points = config.first_points if country == config.countries[0] else []
+    return scan_order(load_places(country), config.first_places, points)
 
 
 def _download_ahead(

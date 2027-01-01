@@ -14,6 +14,7 @@ class Config:
     """Settings shared by all commands; see the README for their meaning."""
 
     countries: list[str]
+    first_points: list[list[float]]
     first_places: list[str]
     providers: list[str]
     shards: int

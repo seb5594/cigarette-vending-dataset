@@ -6,7 +6,7 @@ import csv
 import io
 import math
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -53,12 +53,15 @@ def parse_places(text: str) -> list[Place]:
     ]
 
 
-def scan_order(places: list[Place], first_places: list[str]) -> Iterator[Cell]:
-    """Yield every inhabited cell once, by priority."""
+def scan_order(
+    places: list[Place], first_places: list[str], first_points: Iterable[list[float]] = ()
+) -> Iterator[Cell]:
+    """Yield every inhabited cell once: chosen points, chosen places, then by population."""
     preferred = {name: rank for rank, name in enumerate(first_places)}
     ranked = sorted(places, key=lambda p: (preferred.get(p.name, len(preferred)), -p.population))
+    points = [Place("", lat, lon, 0) for lat, lon in first_points]
     seen: set[Cell] = set()
-    for place in ranked:
+    for place in points + ranked:
         for cell in _cells_around(place):
             if cell not in seen:
                 seen.add(cell)

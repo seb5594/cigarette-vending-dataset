@@ -5,8 +5,8 @@ Finds cigarette vending machines in open street-level photos and publishes their
 ## How it works
 
 1. **Plan:** inhabited places from GeoNames are split into small map cells, largest towns first. Forests and fields are never scanned.
-2. **Fetch:** all photos of a cell are listed through Mapillary and Panoramax. Only the newest photo per position and viewing direction is analyzed.
-3. **Detect:** [OmDet-Turbo](https://huggingface.co/omlab/omdet-turbo-swin-tiny-hf) proposes boxes, then a small classifier on top of [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) decides whether it really is a cigarette machine.
+2. **Fetch:** all photos of a cell are listed through Mapillary and Panoramax. Only the newest photo per position and viewing direction is analyzed, spread evenly over all streets.
+3. **Detect:** [OmDet-Turbo](https://huggingface.co/omlab/omdet-turbo-swin-tiny-hf) proposes boxes in both halves of a photo, then a small classifier on top of [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) decides whether it really is a cigarette machine.
 4. **Locate:** viewing direction and apparent size give a position. Further photos of the same machine refine it like a triangulation.
 5. **Publish:** everything ends up on the [`data`](../../tree/data) branch as static files.
 
@@ -27,6 +27,7 @@ All settings are in [`config.json`](config.json).
 | Key | Meaning |
 | --- | --- |
 | `countries` | ISO codes in scan order, for example `["DE", "AT", "CH"]` |
+| `first_points` | Coordinates `[lat, lon]` in the first country; 600 m around them are scanned before everything else |
 | `first_places` | Towns to scan before all others, spelled as in GeoNames |
 | `providers` | `mapillary`, `panoramax` |
 | `shards`, `minutes_per_shard` | Parallel jobs and their time budget |
