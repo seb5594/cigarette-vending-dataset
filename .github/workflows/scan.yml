@@ -1,8 +1,9 @@
 name: Scan street imagery
 
 on:
-  schedule:
-    - cron: '17 1 * * *'
+  # Paused until the detector finds the known machines in Offenbach.
+  # schedule:
+  #   - cron: '17 1 * * *'
   workflow_dispatch:
     inputs:
       minutes:

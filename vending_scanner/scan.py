@@ -38,7 +38,7 @@ class Scanner:
         self._config = config
         self._output = output
         self._providers = create_providers(config.providers)
-        self._detector = Detector(config.min_score)
+        self._detector = Detector(config.review_score)
         (output / "images").mkdir(parents=True, exist_ok=True)
 
     def scan_cell(self, cell: Cell) -> tuple[list[Sighting], int]:

@@ -1,4 +1,4 @@
-"""Command line: python -m vending_scanner {scan,publish,train}."""
+"""Command line: python -m vending_scanner {scan,publish,train,check}."""
 
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ def main() -> None:
     publish = commands.add_parser("publish", help="merge scan results into the dataset")
     publish.add_argument("--results", type=Path, default=Path("results"))
     commands.add_parser("train", help="refit the classifier with reviewed machines")
+    check = commands.add_parser("check", help="show all photos and scores for known locations")
+    check.add_argument("points", help='coordinates as "lat,lon; lat,lon"')
+    check.add_argument("--output", type=Path, default=Path("location-check"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # Request lines at INFO level would only bury the scan progress.
@@ -35,6 +38,9 @@ def main() -> None:
     elif args.command == "publish":
         from .publish import run_publish
         run_publish(args.data, args.results)
+    elif args.command == "check":
+        from .location_check import parse_points, run_check
+        run_check(load_config(), parse_points(args.points), args.output)
     else:
         from .train import run_train
         run_train(args.data)

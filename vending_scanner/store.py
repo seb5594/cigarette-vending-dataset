@@ -4,6 +4,7 @@ progress/<country>.csv     scanned cells
 sightings/<area>.json      full evidence, source of truth
 machines/<area>.json       compact derived files for clients
 images/<photo>.jpg         location previews
+REVIEW.md                  uncertain finds that need a human decision
 index.json                 available areas and totals
 """
 
@@ -22,6 +23,7 @@ from .locate import Sighting, locate
 AREA_DEGREES = 0.5
 MERGE_RADIUS_M = 12.0
 FORMAT_VERSION = 1
+MAX_REVIEW_ENTRIES = 200
 
 
 def area_key(lat: float, lon: float) -> str:
@@ -68,19 +70,28 @@ class Dataset:
         if (sighting.provider, sighting.photo_id) not in same_photo:
             self._put(machine_id, [*known, sighting])
 
-    def write(self, confirmed: set[str], rejected: set[str]) -> dict[str, int]:
-        """Write all files and return the totals."""
+    def write(self, confirmed: set[str], rejected: set[str], min_score: float) -> dict[str, int]:
+        """Write all files and return the totals; uncertain finds only reach the review list."""
         areas: dict[str, list[dict]] = defaultdict(list)
         evidence: dict[str, dict] = defaultdict(dict)
+        uncertain: list[dict] = []
         for machine_id, sightings in sorted(self._machines.items()):
             lat, lon = locate(sightings)
             area = area_key(lat, lon)
             evidence[area][machine_id] = [item.as_dict() for item in sightings]
-            if machine_id not in rejected:
-                areas[area].append(_summary(machine_id, sightings, (lat, lon), machine_id in confirmed))
+            if machine_id in rejected:
+                continue
+            clear = [item for item in sightings if item.score >= min_score]
+            is_confirmed = machine_id in confirmed or len(clear) > 1
+            summary = _summary(machine_id, sightings, (lat, lon), is_confirmed)
+            if is_confirmed or clear:
+                areas[area].append(summary)
+            else:
+                uncertain.append(summary)
         self._replace("sightings", evidence)
         self._replace("machines", areas)
         self._remove_unused_images()
+        (self._root / "REVIEW.md").write_text(_review_page(uncertain), encoding="utf-8")
         totals = Counter(item["status"] for items in areas.values() for item in items)
         _write_json(self._root / "index.json", {
             "version": FORMAT_VERSION,
@@ -127,7 +138,7 @@ def _summary(machine_id: str, sightings: list[Sighting], position: tuple[float, 
         "id": machine_id,
         "latitude": round(position[0], 6),
         "longitude": round(position[1], 6),
-        "status": "confirmed" if is_confirmed or len(sightings) > 1 else "candidate",
+        "status": "confirmed" if is_confirmed else "candidate",
         "score": round(max(item.score for item in sightings), 3),
         "sightings": len(sightings),
         "last_seen": max(item.captured_at for item in sightings)[:10],
@@ -136,6 +147,24 @@ def _summary(machine_id: str, sightings: list[Sighting], position: tuple[float, 
         "image_license": best.license,
         "image_source": best.page_url,
     }
+
+
+def _review_page(machines: list[dict]) -> str:
+    """List uncertain finds with pictures, the most likely ones first."""
+    lines = [
+        "# Uncertain finds", "",
+        "Add the ID to [confirmed.txt](../../edit/main/review/confirmed.txt) or"
+        " [rejected.txt](../../edit/main/review/rejected.txt). The next scan applies it.", "",
+    ]
+    if not machines:
+        lines.append("Nothing to review.")
+    for item in sorted(machines, key=lambda entry: -entry["score"])[:MAX_REVIEW_ENTRIES]:
+        lines += [
+            f"## `{item['id']}`", "",
+            f"{item['score']:.0%} · [photo]({item['image_source']}) by {item['image_author']},"
+            f" {item['image_license']}", "", f"![]({item['image']})", "",
+        ]
+    return "\n".join(lines) + "\n"
 
 
 def _write_json(path: Path, data: object) -> None:

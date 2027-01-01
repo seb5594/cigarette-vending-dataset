@@ -23,6 +23,7 @@ class Config:
     max_photo_age_years: int
     max_photos_per_cell: int
     min_score: float
+    review_score: float
 
 
 def load_config(path: Path = ROOT / "config.json") -> Config:

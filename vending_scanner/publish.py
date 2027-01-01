@@ -7,7 +7,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from .config import ROOT
+from .config import ROOT, load_config
 from .locate import Sighting
 from .store import Dataset, read_progress, write_progress
 
@@ -29,7 +29,8 @@ def run_publish(data: Path, results: Path, review: Path = ROOT / "review") -> di
         for part in (file.parent / "progress").glob("*.csv"):
             target = data / "progress" / part.name
             write_progress(target, {**read_progress(target), **read_progress(part)})
-    totals = dataset.write(read_ids(review / "confirmed.txt"), read_ids(review / "rejected.txt"))
+    totals = dataset.write(
+        read_ids(review / "confirmed.txt"), read_ids(review / "rejected.txt"), load_config().min_score)
     _LOGGER.info("Published: %s", totals)
     return totals
 

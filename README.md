@@ -10,13 +10,13 @@ Finds cigarette vending machines in open street-level photos and publishes their
 4. **Locate:** viewing direction and apparent size give a position. Further photos of the same machine refine it like a triangulation.
 5. **Publish:** everything ends up on the [`data`](../../tree/data) branch as static files.
 
-A machine seen in one photo is a `candidate`, in two or more photos it is `confirmed`.
+A machine seen in one photo is a `candidate`, in two or more photos it is `confirmed`. Uncertain finds are not published; they wait for a decision in [REVIEW.md](../../blob/data/REVIEW.md).
 
 ## Setup
 
 1. Keep the repository public, otherwise clients cannot read the data.
 2. Create a free client token in the [Mapillary developer dashboard](https://www.mapillary.com/dashboard/developers) and save it as repository secret `MAPILLARY_TOKEN`. Scans stop with an error until it is set. To use only Panoramax, which covers very little of Germany, remove `mapillary` from `config.json`.
-3. Start **Actions → Scan street imagery → Run workflow**, for a first try with 20 minutes. After that it runs every night.
+3. Start **Actions → Scan street imagery → Run workflow**, for a first try with 20 minutes. For nightly runs, enable the `schedule` in [`scan.yml`](.github/workflows/scan.yml).
 
 Every run continues where the last one stopped.
 
@@ -34,7 +34,8 @@ All settings are in [`config.json`](config.json).
 | `rescan_after_days` | When a finished cell is due again |
 | `max_photo_age_years` | Ignore older photos |
 | `max_photos_per_cell` | Upper limit per cell and provider |
-| `min_score` | Required certainty; lower finds more machines and more mistakes |
+| `min_score` | Certainty from which a find is published automatically |
+| `review_score` | Certainty from which a find appears in the review list |
 
 Machines look different in other countries. Before adding one, check a small run and train the classifier with local examples.
 
@@ -49,6 +50,10 @@ python -m vending_scanner train
 ```
 
 Commit the new `training/classifier.npz` afterwards.
+
+## A machine is missing?
+
+Start **Actions → Check location** with its coordinates, for example `50.10715,8.74667`. The result contains every photo that looks at this spot with the detected boxes and scores. Photos marked `not scanned` were skipped by the photo selection. If no photo shows the machine, take some with the Mapillary app.
 
 ## Accuracy
 

@@ -165,19 +165,30 @@ class DatasetTests(unittest.TestCase):
         dataset = Dataset(self.root)
         dataset.add(sighting("a"))
         dataset.add(sighting("a"))
-        self.assertEqual(dataset.write(set(), set()), {"candidate": 1})
+        self.assertEqual(dataset.write(set(), set(), 0.7), {"candidate": 1})
         dataset = Dataset(self.root)
         dataset.add(sighting("b", 8, -8))
         dataset.add(sighting("c", 200, 200, bearing=None))
-        self.assertEqual(dataset.write(set(), set()), {"confirmed": 1, "candidate": 1})
+        self.assertEqual(dataset.write(set(), set(), 0.7), {"confirmed": 1, "candidate": 1})
 
     def test_rejected_machines_are_hidden_but_remembered(self):
         dataset = Dataset(self.root)
         dataset.add(sighting("a"))
-        dataset.write(set(), set())
+        dataset.write(set(), set(), 0.7)
         machine_id = self.machines()[0]["id"]
-        self.assertEqual(Dataset(self.root).write(set(), {machine_id}), {})
-        self.assertEqual(Dataset(self.root).write({machine_id}, set()), {"confirmed": 1})
+        self.assertEqual(Dataset(self.root).write(set(), {machine_id}, 0.7), {})
+        self.assertEqual(Dataset(self.root).write({machine_id}, set(), 0.7), {"confirmed": 1})
+
+    def test_uncertain_finds_wait_for_review(self):
+        dataset = Dataset(self.root)
+        dataset.add(sighting("a", score=0.4))
+        dataset.add(sighting("b", 8, -8, score=0.5))
+        self.assertEqual(dataset.write(set(), set(), 0.7), {})
+        review = (self.root / "REVIEW.md").read_text()
+        self.assertIn("50%", review)
+        machine_id = review.split("`")[1]
+        self.assertEqual(Dataset(self.root).write({machine_id}, set(), 0.7), {"confirmed": 1})
+        self.assertIn("Nothing to review", (self.root / "REVIEW.md").read_text())
 
     def test_publish_without_results_changes_nothing(self):
         with self.assertRaises(FileNotFoundError):

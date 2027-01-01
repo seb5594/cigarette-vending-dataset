@@ -8,5 +8,6 @@
   "rescan_after_days": 365,
   "max_photo_age_years": 8,
   "max_photos_per_cell": 300,
-  "min_score": 0.7
+  "min_score": 0.7,
+  "review_score": 0.3
 }
