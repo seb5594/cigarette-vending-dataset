@@ -67,7 +67,10 @@ jobs:
           if git ls-remote --exit-code --heads "$REPOSITORY_URL" "$DATA_BRANCH" >/dev/null; then
             git clone --quiet --depth 1 --filter=blob:none --no-checkout \
               --branch "$DATA_BRANCH" "$REPOSITORY_URL" progress-clone
-            git -C progress-clone archive HEAD progress | tar -x -C data
+            # The folder is missing until the first cell has been finished.
+            if [ -n "$(git -C progress-clone ls-tree HEAD progress)" ]; then
+              git -C progress-clone archive HEAD progress | tar -x -C data
+            fi
           fi
       - uses: actions/setup-python@v6
         with:

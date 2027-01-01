@@ -171,6 +171,11 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(Dataset(self.root).write(set(), {machine_id}), {})
         self.assertEqual(Dataset(self.root).write({machine_id}, set()), {"confirmed": 1})
 
+    def test_publish_without_results_changes_nothing(self):
+        with self.assertRaises(FileNotFoundError):
+            run_publish(self.root / "data", self.root / "results", self.root)
+        self.assertFalse((self.root / "data").exists())
+
     def test_publish_merges_shards(self):
         data, results = self.root / "data", self.root / "results"
         write_progress(data / "progress" / "DE.csv", {"1/1": date(2026, 1, 1)})
