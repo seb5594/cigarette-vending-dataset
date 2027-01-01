@@ -1,0 +1,1 @@
+# One machine ID per line. Confirmed machines count as verified even with a single photo.

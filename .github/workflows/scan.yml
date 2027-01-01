@@ -1,0 +1,130 @@
+name: Scan street imagery
+
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes per shard (empty = config.json)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# A second run would scan the same cells and overwrite the data branch.
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+env:
+  DATA_BRANCH: data
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      minutes: ${{ steps.plan.outputs.minutes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+
+          config = json.load(open("config.json", encoding="utf-8"))
+          minutes = float(os.environ["MINUTES"] or config["minutes_per_shard"])
+          print("shards=" + json.dumps(list(range(config["shards"]))))
+          print(f"minutes={min(minutes, 320):g}")
+          PY
+
+  scan:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Only the progress files are needed here, not thousands of images.
+      - name: Load progress
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          mkdir -p data
+          if git ls-remote --exit-code --heads "$REPOSITORY_URL" "$DATA_BRANCH" >/dev/null; then
+            git clone --quiet --depth 1 --filter=blob:none --no-checkout \
+              --branch "$DATA_BRANCH" "$REPOSITORY_URL" progress-clone
+            git -C progress-clone archive HEAD progress | tar -x -C data
+          fi
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: models-${{ hashFiles('vending_scanner/detector.py') }}
+      - run: pip install -r requirements.txt
+      - name: Scan
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          MINUTES: ${{ needs.plan.outputs.minutes }}
+          SHARD: ${{ matrix.shard }}
+        run: python -m vending_scanner scan --shard "$SHARD" --minutes "$MINUTES"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.shard }}
+          path: results/
+          retention-days: 3
+
+  publish:
+    needs: scan
+    if: ${{ !cancelled() }} # Keep the results of the other shards when one fails.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install 'numpy>=2.0,<3' 'pillow>=11,<13' 'requests>=2.32,<3'
+      - uses: actions/download-artifact@v8
+        with:
+          path: results
+          pattern: results-*
+      - name: Load dataset
+        run: |
+          if git ls-remote --exit-code --heads origin "$DATA_BRANCH" >/dev/null; then
+            git fetch --quiet --depth 1 origin "$DATA_BRANCH"
+            git worktree add --detach data FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout data
+            git -C data read-tree --empty
+          fi
+      - run: python -m vending_scanner publish
+      # One commit without history: old image versions would otherwise pile up forever.
+      - name: Publish dataset
+        working-directory: data
+        run: |
+          cp ../DATA_LICENSE.md README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --quiet --orphan dataset-update
+          git add --all
+          git commit --quiet --message "Update dataset $(date --utc +%F)"
+          git push --quiet --force origin "HEAD:refs/heads/$DATA_BRANCH"

@@ -1,0 +1,1 @@
+# One machine ID per line. Rejected machines are hidden and teach the classifier.

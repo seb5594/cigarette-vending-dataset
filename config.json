@@ -1,0 +1,11 @@
+{
+  "countries": ["DE"],
+  "first_places": [],
+  "providers": ["mapillary", "panoramax"],
+  "shards": 4,
+  "minutes_per_shard": 120,
+  "rescan_after_days": 365,
+  "max_photo_age_years": 8,
+  "max_photos_per_cell": 150,
+  "min_score": 0.7
+}
