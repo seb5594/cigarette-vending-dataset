@@ -1,6 +1,6 @@
 {
   "countries": ["DE"],
-  "first_places": [],
+  "first_places": ["Offenbach"],
   "providers": ["mapillary", "panoramax"],
   "shards": 4,
   "minutes_per_shard": 120,
